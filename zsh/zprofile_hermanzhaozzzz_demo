@@ -203,11 +203,11 @@ if [[ $_OS == "Linux" ]]; then
                 local socks_proxy_url="socks5h://127.0.0.1:${socks_port}"
                 local proxychains_conf="/appsnew/home/hnzhao/.my_shell_envs/tools/proxychains/proxychains.conf"
 
-                if [[ -z "${proxy_port}" ]] && type _mse_clashctl_proxy_port >/dev/null 2>&1; then
-                    proxy_port="$(_mse_clashctl_proxy_port 2>/dev/null || true)"
+                if [[ -z "${proxy_port}" ]] && type mse_clashctl_proxy_port >/dev/null 2>&1; then
+                    proxy_port="$(mse_clashctl_proxy_port 2>/dev/null || true)"
                 fi
-                if [[ -z "${socks_port}" ]] && type _mse_proxy_socks_port >/dev/null 2>&1; then
-                    socks_port="$(_mse_proxy_socks_port 2>/dev/null || true)"
+                if [[ -z "${socks_port}" ]] && type mse_proxy_socks_port >/dev/null 2>&1; then
+                    socks_port="$(mse_proxy_socks_port 2>/dev/null || true)"
                 fi
                 socks_port="${socks_port:-${proxy_port}}"
                 if [[ -z "${proxy_port}" ]]; then
@@ -217,8 +217,8 @@ if [[ $_OS == "Linux" ]]; then
 
                 http_proxy_url="http://127.0.0.1:${proxy_port}"
                 socks_proxy_url="socks5h://127.0.0.1:${socks_port}"
-                if type _mse_proxy_runtime_proxychains_conf >/dev/null 2>&1; then
-                    proxychains_conf="$(_mse_proxy_runtime_proxychains_conf 2>/dev/null || printf '%s' "${proxychains_conf}")"
+                if type mse_proxy_runtime_proxychains_conf >/dev/null 2>&1; then
+                    proxychains_conf="$(mse_proxy_runtime_proxychains_conf 2>/dev/null || printf '%s' "${proxychains_conf}")"
                 fi
                 if ! nc -z 127.0.0.1 "${proxy_port}" >/dev/null 2>&1; then
                     echo "codex: local proxy 127.0.0.1:${proxy_port} is not listening; run proxy.on first" >&2

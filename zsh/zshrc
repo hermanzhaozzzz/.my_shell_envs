@@ -238,7 +238,7 @@ export MSE_PROXY_HOST_LOOKUP_TIMEOUT="${MSE_PROXY_HOST_LOOKUP_TIMEOUT:-2}"
 export MSE_PROXY_PROCESS_LOOKUP_TIMEOUT="${MSE_PROXY_PROCESS_LOOKUP_TIMEOUT:-2}"
 export MSE_PROXY_SSH_CONNECT_TIMEOUT="${MSE_PROXY_SSH_CONNECT_TIMEOUT:-5}"
 
-_mse_proxy_is_compute_node() {
+mse_proxy_is_compute_node() {
     [[ "${_OS}" == Linux ]] || return 1
     local host_name=""
     local direct_host=""
@@ -253,11 +253,11 @@ _mse_proxy_is_compute_node() {
     return 1
 }
 
-_mse_proxy_login_mode() {
+mse_proxy_login_mode() {
     printf '%s\n' "${MSE_PROXY_MODE%%+*}"
 }
 
-_mse_proxy_compute_mode() {
+mse_proxy_compute_mode() {
     printf '%s\n' "${MSE_PROXY_MODE#*+}"
 }
 
@@ -269,7 +269,7 @@ _mse_proxy_compute_mode() {
 #   origin+via-login  登录端直接出网，计算节点经隧道借 login 出网
 #   origin+origin     两边各走自己的网络，不启用代理
 # 按当前节点角色返回内部等价模式：clash | clash-local | via-login | origin
-_mse_proxy_mode_setting() {
+mse_proxy_mode_setting() {
     local raw="${MSE_PROXY_MODE}"
     local login_mode="${raw%%+*}"
     local compute_mode="${raw#*+}"
@@ -284,7 +284,7 @@ _mse_proxy_mode_setting() {
         *) return 1 ;;
     esac
 
-    if _mse_proxy_is_compute_node; then
+    if mse_proxy_is_compute_node; then
         case "${compute_mode}" in
             clash)
                 printf 'clash-local\n'
@@ -308,31 +308,31 @@ _mse_proxy_mode_setting() {
     fi
 }
 
-_mse_proxy_require_mode() {
-    _mse_proxy_mode_setting >/dev/null 2>&1 && return 0
+mse_proxy_require_mode() {
+    mse_proxy_mode_setting >/dev/null 2>&1 && return 0
     echo "proxy: unsupported MSE_PROXY_MODE=${MSE_PROXY_MODE}; expected <clash|origin>+<clash|via-login|origin>"
     return 1
 }
 
-_mse_proxy_requires_clashctl_runtime() {
+mse_proxy_requires_clashctl_runtime() {
     [[ "${_OS}" == "Linux" ]] || return 1
-    case "$(_mse_proxy_mode_setting)" in
+    case "$(mse_proxy_mode_setting)" in
         clash|clash-local) return 0 ;;
         *) return 1 ;;
     esac
 }
 
-_mse_clashctl_loaded() {
+mse_clashctl_loaded() {
     [[ "${_OS}" == "Linux" ]] || return 1
     type clashctl >/dev/null 2>&1
 }
 
-_mse_clashctl_install_diagnostic() {
+mse_clashctl_install_diagnostic() {
     local bin_dir="${CLASHCTL_BIN_DIR:-${CLASHCTL_HOME:-}/../../bin}"
     local kernel="${CLASHCTL_KERNEL:-}"
     local yq_bin="${BIN_YQ:-${CLASHCTL_YQ_BIN:-${bin_dir}/yq}}"
 
-    _mse_clashctl_loaded || {
+    mse_clashctl_loaded || {
         echo "control function is not loaded from ${CLASHCTL_HOME:-<unset>}"
         return 1
     }
@@ -361,32 +361,32 @@ _mse_clashctl_install_diagnostic() {
     }
 }
 
-_mse_clashctl_available() {
-    _mse_clashctl_install_diagnostic >/dev/null 2>&1
+mse_clashctl_available() {
+    mse_clashctl_install_diagnostic >/dev/null 2>&1
 }
 
-_mse_clashctl_runtime_diagnostic() {
+mse_clashctl_runtime_diagnostic() {
     local runtime_config="${CLASH_CONFIG_RUNTIME:-${CLASHCTL_HOME:-}/state/runtime.yaml}"
 
     [[ -s "${runtime_config}" ]] || {
         echo "runtime.yaml is missing; add and select a subscription with clashctl sub add --use <url>"
         return 1
     }
-    _mse_clashctl_proxy_port >/dev/null 2>&1 || {
+    mse_clashctl_proxy_port >/dev/null 2>&1 || {
         echo "runtime.yaml does not define a valid HTTP or mixed proxy port"
         return 1
     }
-    _mse_clashctl_socks_port >/dev/null 2>&1 || {
+    mse_clashctl_socks_port >/dev/null 2>&1 || {
         echo "runtime.yaml does not define a valid SOCKS or mixed proxy port"
         return 1
     }
 }
 
-_mse_clashctl_runtime_ready() {
-    _mse_clashctl_runtime_diagnostic >/dev/null 2>&1
+mse_clashctl_runtime_ready() {
+    mse_clashctl_runtime_diagnostic >/dev/null 2>&1
 }
 
-_mse_clashctl_proxy_port() {
+mse_clashctl_proxy_port() {
     local runtime_config="${CLASH_CONFIG_RUNTIME:-${CLASHCTL_HOME:-}/state/runtime.yaml}"
     local port=""
 
@@ -415,7 +415,7 @@ _mse_clashctl_proxy_port() {
     printf '%s\n' "${port}"
 }
 
-_mse_clashctl_socks_port() {
+mse_clashctl_socks_port() {
     local runtime_config="${CLASH_CONFIG_RUNTIME:-${CLASHCTL_HOME:-}/state/runtime.yaml}"
     local port=""
 
@@ -444,7 +444,7 @@ _mse_clashctl_socks_port() {
     printf '%s\n' "${port}"
 }
 
-_mse_clashctl_auth() {
+mse_clashctl_auth() {
     local runtime_config="${CLASH_CONFIG_RUNTIME:-${CLASHCTL_HOME:-}/state/runtime.yaml}"
     local auth=""
 
@@ -462,41 +462,41 @@ _mse_clashctl_auth() {
     printf '%s\n' "${auth}"
 }
 
-_mse_proxy_sync_clashctl_ports() {
+mse_proxy_sync_clashctl_ports() {
     local proxy_port=""
     local socks_port=""
 
-    _mse_proxy_requires_clashctl_runtime || return 1
+    mse_proxy_requires_clashctl_runtime || return 1
     unset MSE_PROXY_PORT MSE_PROXY_SOCKS_PORT MSE_PROXY_SOCKS_HOST MSE_PROXY_SOURCE
-    _mse_clashctl_runtime_ready || return 1
+    mse_clashctl_runtime_ready || return 1
 
-    proxy_port="$(_mse_clashctl_proxy_port 2>/dev/null || true)"
-    socks_port="$(_mse_clashctl_socks_port 2>/dev/null || true)"
+    proxy_port="$(mse_clashctl_proxy_port 2>/dev/null || true)"
+    socks_port="$(mse_clashctl_socks_port 2>/dev/null || true)"
     [[ -n "${proxy_port}" && -n "${socks_port}" ]] || return 1
     export MSE_PROXY_PORT="${proxy_port}"
     export MSE_PROXY_SOCKS_PORT="${socks_port}"
 }
 
-_mse_proxy_sync_clashctl_ports 2>/dev/null || true
+mse_proxy_sync_clashctl_ports 2>/dev/null || true
 
 source "${MSE_REPO_ROOT}/zsh/proxy_external.zsh"
 
-_mse_proxy_sync_ports() {
-    if _mse_proxy_is_external; then
-        _mse_proxy_sync_external_ports || {
-            _mse_proxy_disable_env
+mse_proxy_sync_ports() {
+    if mse_proxy_is_external; then
+        mse_proxy_sync_external_ports || {
+            mse_proxy_disable_env
             return 1
         }
-    elif _mse_proxy_requires_clashctl_runtime; then
-        _mse_proxy_sync_clashctl_ports
+    elif mse_proxy_requires_clashctl_runtime; then
+        mse_proxy_sync_clashctl_ports
     fi
 }
 
-_mse_proxy_default_no_proxy() {
+mse_proxy_default_no_proxy() {
     printf '%s\n' "localhost,127.0.0.1,::1"
 }
 
-_mse_proxy_port_available() {
+mse_proxy_port_available() {
     local port="$1"
     if zmodload -F zsh/net/tcp b:ztcp 2>/dev/null; then
         local fd
@@ -513,16 +513,16 @@ _mse_proxy_port_available() {
 }
 
 # origin+via-login 未设置端口时，自动挑一个 10001-60000 的空闲端口（仅当前会话）
-_mse_proxy_assign_port_if_needed() {
-    [[ "$(_mse_proxy_mode_setting)" == "via-login" ]] || return 0
+mse_proxy_assign_port_if_needed() {
+    [[ "$(mse_proxy_mode_setting)" == "via-login" ]] || return 0
     [[ -z "${MSE_PROXY_PORT:-}" ]] || return 0
 
     local i port
     for i in {1..50}; do
         port=$(( RANDOM % 50000 + 10001 ))
-        if _mse_proxy_port_available "${port}"; then
+        if mse_proxy_port_available "${port}"; then
             export MSE_PROXY_PORT="${port}"
-            _mse_proxy_alias_log "proxy: 未设置 MSE_PROXY_PORT，自动选用空闲端口 ${port}"
+            mse_proxy_alias_log "proxy: 未设置 MSE_PROXY_PORT，自动选用空闲端口 ${port}"
             return 0
         fi
     done
@@ -530,18 +530,18 @@ _mse_proxy_assign_port_if_needed() {
     return 1
 }
 
-_mse_proxy_require_port() {
-    if [[ "$(_mse_proxy_mode_setting)" == "origin" ]]; then
+mse_proxy_require_port() {
+    if [[ "$(mse_proxy_mode_setting)" == "origin" ]]; then
         return 0
     fi
-    if _mse_proxy_is_external && [[ -n "${MSE_PROXY_SOCKS_PORT:-}" ]]; then
+    if mse_proxy_is_external && [[ -n "${MSE_PROXY_SOCKS_PORT:-}" ]]; then
         return 0
     fi
     if [[ -n "${MSE_PROXY_PORT:-}" ]]; then
         return 0
     fi
     echo "proxy: MSE_PROXY_PORT is not set"
-    if _mse_proxy_requires_clashctl_runtime; then
+    if mse_proxy_requires_clashctl_runtime; then
         echo "proxy: Linux clash mode requires valid HTTP and SOCKS ports in clashctl runtime.yaml"
     else
         echo "proxy: external proxy unavailable; start the client, then run proxy.on to detect it"
@@ -549,16 +549,16 @@ _mse_proxy_require_port() {
     return 1
 }
 
-_mse_proxy_socks_port() {
+mse_proxy_socks_port() {
     local socks_port=""
 
-    if [[ "$(_mse_proxy_mode_setting)" == "origin" ]]; then
+    if [[ "$(mse_proxy_mode_setting)" == "origin" ]]; then
         return 1
     fi
 
-    if [[ "$(_mse_proxy_mode_setting)" == "via-login" ]]; then
+    if [[ "$(mse_proxy_mode_setting)" == "via-login" ]]; then
         socks_port="${MSE_PROXY_PORT:-}"
-    elif _mse_proxy_requires_clashctl_runtime || _mse_proxy_is_external; then
+    elif mse_proxy_requires_clashctl_runtime || mse_proxy_is_external; then
         socks_port="${MSE_PROXY_SOCKS_PORT:-}"
     else
         socks_port="${MSE_PROXY_SOCKS_PORT:-${MSE_PROXY_PORT:-}}"
@@ -567,66 +567,66 @@ _mse_proxy_socks_port() {
     printf '%s\n' "${socks_port}"
 }
 
-_mse_proxy_auth_prefix() {
+mse_proxy_auth_prefix() {
     # External discovery validates unauthenticated endpoints and must not reuse
     # Linux clashctl credentials inherited through a shared environment.
-    _mse_proxy_is_external && return 0
+    mse_proxy_is_external && return 0
     local auth="${MSE_PROXY_AUTH:-}"
 
-    if [[ -z "${auth}" && "$(_mse_proxy_mode_setting)" == "clash" ]]; then
-        auth="$(_mse_clashctl_auth 2>/dev/null || true)"
+    if [[ -z "${auth}" && "$(mse_proxy_mode_setting)" == "clash" ]]; then
+        auth="$(mse_clashctl_auth 2>/dev/null || true)"
     fi
     [[ -n "${auth}" ]] || return 0
     printf '%s@' "${auth}"
 }
 
-_mse_proxy_http_url() {
-    local auth_prefix="$(_mse_proxy_auth_prefix)"
-    if _mse_proxy_is_external && [[ -z "${MSE_PROXY_PORT:-}" ]]; then
-        _mse_proxy_socks_remote_dns_url
-    elif [[ "$(_mse_proxy_mode_setting)" == "via-login" ]]; then
-        printf 'socks5://%s%s:%s\n' "${auth_prefix}" "${MSE_PROXY_HOST}" "$(_mse_proxy_socks_port)"
+mse_proxy_http_url() {
+    local auth_prefix="$(mse_proxy_auth_prefix)"
+    if mse_proxy_is_external && [[ -z "${MSE_PROXY_PORT:-}" ]]; then
+        mse_proxy_socks_remote_dns_url
+    elif [[ "$(mse_proxy_mode_setting)" == "via-login" ]]; then
+        printf 'socks5://%s%s:%s\n' "${auth_prefix}" "${MSE_PROXY_HOST}" "$(mse_proxy_socks_port)"
     else
         printf 'http://%s%s:%s\n' "${auth_prefix}" "${MSE_PROXY_HOST}" "${MSE_PROXY_PORT}"
     fi
 }
 
-_mse_proxy_socks_url() {
-    local auth_prefix="$(_mse_proxy_auth_prefix)"
+mse_proxy_socks_url() {
+    local auth_prefix="$(mse_proxy_auth_prefix)"
     local socks_port=""
-    socks_port="$(_mse_proxy_socks_port)" || return 1
+    socks_port="$(mse_proxy_socks_port)" || return 1
     printf 'socks5://%s%s:%s\n' "${auth_prefix}" "${MSE_PROXY_SOCKS_HOST:-${MSE_PROXY_HOST}}" "${socks_port}"
 }
 
-_mse_proxy_socks_remote_dns_url() {
-    local auth_prefix="$(_mse_proxy_auth_prefix)"
+mse_proxy_socks_remote_dns_url() {
+    local auth_prefix="$(mse_proxy_auth_prefix)"
     local socks_port=""
-    socks_port="$(_mse_proxy_socks_port)" || return 1
+    socks_port="$(mse_proxy_socks_port)" || return 1
     printf 'socks5h://%s%s:%s\n' "${auth_prefix}" "${MSE_PROXY_SOCKS_HOST:-${MSE_PROXY_HOST}}" "${socks_port}"
 }
 
-_mse_proxy_autossh_bin() {
+mse_proxy_autossh_bin() {
     command -v autossh 2>/dev/null
 }
 
-_mse_proxy_proxychains_bin() {
+mse_proxy_proxychains_bin() {
     command -v proxychains4 2>/dev/null || command -v proxychains 2>/dev/null
 }
 
-_mse_proxy_is_quiet() {
+mse_proxy_is_quiet() {
     [[ "${MSE_PROXY_QUIET:-}" == "1" || "${MSE_PROXY_QUIET:-}" == "true" ]]
 }
 
-_mse_proxy_is_debug() {
+mse_proxy_is_debug() {
     [[ "${MSE_PROXY_DEBUG:-}" == "1" || "${MSE_PROXY_DEBUG:-}" == "true" ]]
 }
 
-_mse_proxy_debug_log() {
-    _mse_proxy_is_debug || return 0
+mse_proxy_debug_log() {
+    mse_proxy_is_debug || return 0
     echo "proxy.debug: $*" >&2
 }
 
-_mse_proxy_timeout_seconds() {
+mse_proxy_timeout_seconds() {
     local value="$1"
     local fallback="$2"
 
@@ -637,11 +637,11 @@ _mse_proxy_timeout_seconds() {
     fi
 }
 
-_mse_proxy_run_with_timeout() {
+mse_proxy_run_with_timeout() {
     local timeout_seconds="$1"
     shift
 
-    timeout_seconds="$(_mse_proxy_timeout_seconds "${timeout_seconds}" 2)"
+    timeout_seconds="$(mse_proxy_timeout_seconds "${timeout_seconds}" 2)"
     if command -v timeout >/dev/null 2>&1; then
         command timeout "${timeout_seconds}" "$@"
     else
@@ -649,24 +649,24 @@ _mse_proxy_run_with_timeout() {
     fi
 }
 
-_mse_proxy_uses_clashctl_backend() {
-    _mse_proxy_requires_clashctl_backend
+mse_proxy_uses_clashctl_backend() {
+    mse_proxy_requires_clashctl_backend
 }
 
-_mse_proxy_requires_clashctl_backend() {
+mse_proxy_requires_clashctl_backend() {
     [[ "${_OS}" == "Linux" ]] || return 1
-    case "$(_mse_proxy_mode_setting)" in
+    case "$(mse_proxy_mode_setting)" in
         clash-local) return 0 ;;
-        clash) ! _mse_proxy_is_compute_node ;;
+        clash) ! mse_proxy_is_compute_node ;;
         *) return 1 ;;
     esac
 }
 
-_mse_proxy_require_clashctl_backend() {
+mse_proxy_require_clashctl_backend() {
     local diagnostic=""
 
-    _mse_proxy_requires_clashctl_backend || return 0
-    if diagnostic="$(_mse_clashctl_install_diagnostic 2>&1)"; then
+    mse_proxy_requires_clashctl_backend || return 0
+    if diagnostic="$(mse_clashctl_install_diagnostic 2>&1)"; then
         return 0
     fi
     echo "proxy: native Linux direct/login nodes require a ready repository clashctl backend"
@@ -674,11 +674,11 @@ _mse_proxy_require_clashctl_backend() {
     return 1
 }
 
-_mse_proxy_require_clashctl_runtime() {
+mse_proxy_require_clashctl_runtime() {
     local diagnostic=""
 
-    _mse_proxy_requires_clashctl_runtime || return 0
-    if diagnostic="$(_mse_clashctl_runtime_diagnostic 2>&1)"; then
+    mse_proxy_requires_clashctl_runtime || return 0
+    if diagnostic="$(mse_clashctl_runtime_diagnostic 2>&1)"; then
         return 0
     fi
     echo "proxy: clashctl runtime is not ready"
@@ -686,37 +686,37 @@ _mse_proxy_require_clashctl_runtime() {
     return 1
 }
 
-_mse_proxy_alias_log() {
-    _mse_proxy_is_quiet && return 0
+mse_proxy_alias_log() {
+    mse_proxy_is_quiet && return 0
     printf '%s\n' "$1"
 }
 
-_mse_proxy_port_open() {
+mse_proxy_port_open() {
     command -v nc >/dev/null 2>&1 || return 1
     nc -z "${1:-127.0.0.1}" "${2:-${MSE_PROXY_PORT}}" >/dev/null 2>&1
 }
 
-_mse_proxy_required_ports_open() {
+mse_proxy_required_ports_open() {
     # External endpoints have already passed protocol probes during discovery.
-    if _mse_proxy_is_external; then
-        [[ -n "${MSE_PROXY_SOURCE:-}" ]] && _mse_proxy_require_port
+    if mse_proxy_is_external; then
+        [[ -n "${MSE_PROXY_SOURCE:-}" ]] && mse_proxy_require_port
         return $?
     fi
-    _mse_proxy_port_open "127.0.0.1" "${MSE_PROXY_PORT}" || return 1
-    if [[ "$(_mse_proxy_mode_setting)" == "clash" && "$(_mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
-        _mse_proxy_port_open "127.0.0.1" "$(_mse_proxy_socks_port)" || return 1
+    mse_proxy_port_open "127.0.0.1" "${MSE_PROXY_PORT}" || return 1
+    if [[ "$(mse_proxy_mode_setting)" == "clash" && "$(mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
+        mse_proxy_port_open "127.0.0.1" "$(mse_proxy_socks_port)" || return 1
     fi
 }
 
-_mse_proxy_probe_url() {
-    if [[ "$(_mse_proxy_mode_setting)" == "via-login" ]]; then
+mse_proxy_probe_url() {
+    if [[ "$(mse_proxy_mode_setting)" == "via-login" ]]; then
         printf '%s\n' "https://www.google.com.hk"
     else
         printf '%s\n' "https://www.baidu.com"
     fi
 }
 
-_mse_proxy_probe_local_proxy() {
+mse_proxy_probe_local_proxy() {
     local probe_url=""
     local proxy_mode=""
     local proxy_url=""
@@ -724,12 +724,12 @@ _mse_proxy_probe_local_proxy() {
 
     command -v curl >/dev/null 2>&1 || return 0
 
-    probe_url="$(_mse_proxy_probe_url)"
-    proxy_mode="$(_mse_proxy_mode_setting)"
+    probe_url="$(mse_proxy_probe_url)"
+    proxy_mode="$(mse_proxy_mode_setting)"
     if [[ "${proxy_mode}" == "via-login" ]]; then
-        proxy_url="$(_mse_proxy_socks_remote_dns_url)"
+        proxy_url="$(mse_proxy_socks_remote_dns_url)"
     else
-        proxy_url="$(_mse_proxy_http_url)"
+        proxy_url="$(mse_proxy_http_url)"
     fi
 
     code=$(
@@ -740,7 +740,7 @@ _mse_proxy_probe_local_proxy() {
     [[ -n "${code}" && "${code}" != "000" ]]
 }
 
-_mse_proxy_resolve_host_by_ip() {
+mse_proxy_resolve_host_by_ip() {
     local client_ip="$1"
     local resolved_host=""
 
@@ -752,20 +752,20 @@ _mse_proxy_resolve_host_by_ip() {
 
     if command -v getent >/dev/null 2>&1; then
         resolved_host="$(
-            _mse_proxy_run_with_timeout "${MSE_PROXY_HOST_LOOKUP_TIMEOUT}" getent hosts "${client_ip}" 2>/dev/null \
+            mse_proxy_run_with_timeout "${MSE_PROXY_HOST_LOOKUP_TIMEOUT}" getent hosts "${client_ip}" 2>/dev/null \
                 | awk 'NR==1 {print $2}'
         )"
     fi
     if [[ -n "${resolved_host}" ]]; then
-        _mse_proxy_debug_log "resolved ${client_ip} -> ${resolved_host}"
+        mse_proxy_debug_log "resolved ${client_ip} -> ${resolved_host}"
         printf '%s\n' "${resolved_host}"
     else
-        _mse_proxy_debug_log "using upstream IP ${client_ip}"
+        mse_proxy_debug_log "using upstream IP ${client_ip}"
         printf '%s\n' "${client_ip}"
     fi
 }
 
-_mse_proxy_job_submit_host() {
+mse_proxy_job_submit_host() {
     [[ -n "${SLURM_JOB_ID:-}" ]] || return 1
     command -v scontrol >/dev/null 2>&1 || return 1
     scontrol show job "${SLURM_JOB_ID}" -o 2>/dev/null \
@@ -773,14 +773,14 @@ _mse_proxy_job_submit_host() {
         | head -1
 }
 
-_mse_proxy_upstream_candidates() {
+mse_proxy_upstream_candidates() {
     local client_ip=""
     local candidate=""
     typeset -a candidates=()
     typeset -A seen=()
 
     if [[ -n "${MSE_PROXY_UPSTREAM_HOST:-}" ]]; then
-        _mse_proxy_debug_log "upstream candidate from MSE_PROXY_UPSTREAM_HOST: ${MSE_PROXY_UPSTREAM_HOST}"
+        mse_proxy_debug_log "upstream candidate from MSE_PROXY_UPSTREAM_HOST: ${MSE_PROXY_UPSTREAM_HOST}"
         printf '%s\n' "${MSE_PROXY_UPSTREAM_HOST}"
         return 0
     fi
@@ -791,9 +791,9 @@ _mse_proxy_upstream_candidates() {
     fi
 
     if [[ -z "${SLURM_SUBMIT_HOST:-}" ]]; then
-        candidate="$(_mse_proxy_job_submit_host 2>/dev/null || true)"
+        candidate="$(mse_proxy_job_submit_host 2>/dev/null || true)"
         if [[ -n "${candidate}" && -z "${seen[${candidate}]:-}" ]]; then
-            _mse_proxy_debug_log "upstream candidate from Slurm SubmitHost: ${candidate}"
+            mse_proxy_debug_log "upstream candidate from Slurm SubmitHost: ${candidate}"
             candidates+=("${candidate}")
             seen["${candidate}"]=1
         fi
@@ -801,7 +801,7 @@ _mse_proxy_upstream_candidates() {
 
     if [[ -n "${SSH_CONNECTION:-}" ]]; then
         client_ip="${SSH_CONNECTION%% *}"
-        candidate="$(_mse_proxy_resolve_host_by_ip "${client_ip}" 2>/dev/null || true)"
+        candidate="$(mse_proxy_resolve_host_by_ip "${client_ip}" 2>/dev/null || true)"
         if [[ -n "${candidate}" && -z "${seen[${candidate}]:-}" ]]; then
             candidates+=("${candidate}")
             seen["${candidate}"]=1
@@ -810,7 +810,7 @@ _mse_proxy_upstream_candidates() {
 
     if [[ -n "${SSH_CLIENT:-}" ]]; then
         client_ip="${SSH_CLIENT%% *}"
-        candidate="$(_mse_proxy_resolve_host_by_ip "${client_ip}" 2>/dev/null || true)"
+        candidate="$(mse_proxy_resolve_host_by_ip "${client_ip}" 2>/dev/null || true)"
         if [[ -n "${candidate}" && -z "${seen[${candidate}]:-}" ]]; then
             candidates+=("${candidate}")
             seen["${candidate}"]=1
@@ -828,24 +828,24 @@ _mse_proxy_upstream_candidates() {
     printf '%s\n' "${candidates[@]}"
 }
 
-_mse_proxy_upstream_host() {
+mse_proxy_upstream_host() {
     local first_host=""
 
-    first_host="$(_mse_proxy_upstream_candidates 2>/dev/null | head -n 1)"
+    first_host="$(mse_proxy_upstream_candidates 2>/dev/null | head -n 1)"
     [[ -n "${first_host}" ]] || return 1
     printf '%s\n' "${first_host}"
 }
 
-_mse_proxy_tunnel_pattern() {
+mse_proxy_tunnel_pattern() {
     local upstream_host="$1"
-    if [[ "$(_mse_proxy_mode_setting)" == "via-login" ]]; then
+    if [[ "$(mse_proxy_mode_setting)" == "via-login" ]]; then
         printf 'autossh .* -D 127.0.0.1:%s.* %s' "${MSE_PROXY_PORT}" "${upstream_host}"
     else
         printf 'autossh .* -L 127.0.0.1:%s:127.0.0.1:%s.* %s' "${MSE_PROXY_PORT}" "${MSE_PROXY_PORT}" "${upstream_host}"
     fi
 }
 
-_mse_proxy_tunnel_node_key() {
+mse_proxy_tunnel_node_key() {
     local node_name="${HOST:-}"
 
     [[ -n "${node_name}" ]] || node_name="$(hostname -s 2>/dev/null || hostname 2>/dev/null || true)"
@@ -853,23 +853,23 @@ _mse_proxy_tunnel_node_key() {
     printf '%s\n' "${node_name//[^A-Za-z0-9_.-]/_}"
 }
 
-_mse_proxy_tunnel_marker() {
-    printf 'mse-proxy-%s\n' "$(_mse_proxy_tunnel_node_key)"
+mse_proxy_tunnel_marker() {
+    printf 'mse-proxy-%s\n' "$(mse_proxy_tunnel_node_key)"
 }
 
-_mse_proxy_tunnel_state_dir() {
+mse_proxy_tunnel_state_dir() {
     printf '%s\n' "${CLASHCTL_HOME:-${MSE_REPO_ROOT}/tools/clashctl}/state/proxy-tunnels"
 }
 
-_mse_proxy_tunnel_pid_file() {
-    printf '%s/%s.pid\n' "$(_mse_proxy_tunnel_state_dir)" "$(_mse_proxy_tunnel_node_key)"
+mse_proxy_tunnel_pid_file() {
+    printf '%s/%s.pid\n' "$(mse_proxy_tunnel_state_dir)" "$(mse_proxy_tunnel_node_key)"
 }
 
-_mse_proxy_tunnel_command_file() {
-    printf '%s/%s.command\n' "$(_mse_proxy_tunnel_state_dir)" "$(_mse_proxy_tunnel_node_key)"
+mse_proxy_tunnel_command_file() {
+    printf '%s/%s.command\n' "$(mse_proxy_tunnel_state_dir)" "$(mse_proxy_tunnel_node_key)"
 }
 
-_mse_proxy_process_cmdline() {
+mse_proxy_process_cmdline() {
     local pid="$1"
     local proc_root="${MSE_PROXY_PROC_ROOT:-/proc}"
 
@@ -877,58 +877,58 @@ _mse_proxy_process_cmdline() {
     tr '\0' ' ' < "${proc_root}/${pid}/cmdline" 2>/dev/null
 }
 
-_mse_proxy_clear_tunnel_state() {
-    command rm -f "$(_mse_proxy_tunnel_pid_file)" "$(_mse_proxy_tunnel_command_file)"
+mse_proxy_clear_tunnel_state() {
+    command rm -f "$(mse_proxy_tunnel_pid_file)" "$(mse_proxy_tunnel_command_file)"
 }
 
-_mse_proxy_state_tunnel_pid() {
-    local pid_file="$(_mse_proxy_tunnel_pid_file)"
-    local command_file="$(_mse_proxy_tunnel_command_file)"
+mse_proxy_state_tunnel_pid() {
+    local pid_file="$(mse_proxy_tunnel_pid_file)"
+    local command_file="$(mse_proxy_tunnel_command_file)"
     local pid=""
     local saved_command=""
     local current_command=""
 
     if [[ ! -r "${pid_file}" || ! -r "${command_file}" ]]; then
-        _mse_proxy_clear_tunnel_state
+        mse_proxy_clear_tunnel_state
         return 1
     fi
     IFS= read -r pid < "${pid_file}" 2>/dev/null || pid=""
     IFS= read -r saved_command < "${command_file}" 2>/dev/null || saved_command=""
-    current_command="$(_mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
+    current_command="$(mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
     if [[ "${pid}" == <-> \
         && -n "${saved_command}" \
         && "${current_command}" == "${saved_command}" \
-        && "${current_command}" == *"HostKeyAlias=$(_mse_proxy_tunnel_marker)"* ]]; then
+        && "${current_command}" == *"HostKeyAlias=$(mse_proxy_tunnel_marker)"* ]]; then
         printf '%s\n' "${pid}"
         return 0
     fi
-    _mse_proxy_clear_tunnel_state
+    mse_proxy_clear_tunnel_state
     return 1
 }
 
-_mse_proxy_record_tunnel_state() {
+mse_proxy_record_tunnel_state() {
     local pid="$1"
-    local state_dir="$(_mse_proxy_tunnel_state_dir)"
-    local pid_file="$(_mse_proxy_tunnel_pid_file)"
-    local command_file="$(_mse_proxy_tunnel_command_file)"
+    local state_dir="$(mse_proxy_tunnel_state_dir)"
+    local pid_file="$(mse_proxy_tunnel_pid_file)"
+    local command_file="$(mse_proxy_tunnel_command_file)"
     local pid_temp="${pid_file}.tmp.$$"
     local command_temp="${command_file}.tmp.$$"
     local current_command=""
 
-    current_command="$(_mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
-    [[ -n "${current_command}" && "${current_command}" == *"HostKeyAlias=$(_mse_proxy_tunnel_marker)"* ]] || return 1
+    current_command="$(mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
+    [[ -n "${current_command}" && "${current_command}" == *"HostKeyAlias=$(mse_proxy_tunnel_marker)"* ]] || return 1
     mkdir -p "${state_dir}" || return 1
     if ! printf '%s\n' "${pid}" > "${pid_temp}" \
         || ! printf '%s\n' "${current_command}" > "${command_temp}" \
         || ! command mv -f "${command_temp}" "${command_file}" \
         || ! command mv -f "${pid_temp}" "${pid_file}"; then
         command rm -f "${pid_temp}" "${command_temp}"
-        _mse_proxy_clear_tunnel_state
+        mse_proxy_clear_tunnel_state
         return 1
     fi
 }
 
-_mse_proxy_find_autossh_pids_by_proc() {
+mse_proxy_find_autossh_pids_by_proc() {
     local pattern="$1"
     local timeout_seconds=""
     local start_seconds="${SECONDS:-0}"
@@ -937,10 +937,10 @@ _mse_proxy_find_autossh_pids_by_proc() {
     local comm=""
     local cmdline=""
 
-    timeout_seconds="$(_mse_proxy_timeout_seconds "${MSE_PROXY_PROCESS_LOOKUP_TIMEOUT}" 2)"
+    timeout_seconds="$(mse_proxy_timeout_seconds "${MSE_PROXY_PROCESS_LOOKUP_TIMEOUT}" 2)"
     for proc_dir in "${proc_root}"/[0-9]*(N); do
         if (( SECONDS - start_seconds >= timeout_seconds )); then
-            _mse_proxy_debug_log "autossh process scan timed out after ${timeout_seconds}s"
+            mse_proxy_debug_log "autossh process scan timed out after ${timeout_seconds}s"
             return 0
         fi
 
@@ -957,22 +957,22 @@ _mse_proxy_find_autossh_pids_by_proc() {
     done
 }
 
-_mse_proxy_tunnel_pid() {
+mse_proxy_tunnel_pid() {
     local upstream_host="$1"
-    local pattern="$(_mse_proxy_tunnel_pattern "${upstream_host}")"
+    local pattern="$(mse_proxy_tunnel_pattern "${upstream_host}")"
     local pid=""
     local command_line=""
 
-    pid="$(_mse_proxy_state_tunnel_pid 2>/dev/null || true)"
+    pid="$(mse_proxy_state_tunnel_pid 2>/dev/null || true)"
     if [[ -n "${pid}" ]]; then
-        command_line="$(_mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
+        command_line="$(mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
         if [[ "${command_line}" =~ "${pattern}" ]]; then
             printf '%s\n' "${pid}"
             return 0
         fi
     fi
-    for pid in ${(@f)$(_mse_proxy_find_autossh_pids_by_proc "HostKeyAlias=$(_mse_proxy_tunnel_marker)" 2>/dev/null)}; do
-        command_line="$(_mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
+    for pid in ${(@f)$(mse_proxy_find_autossh_pids_by_proc "HostKeyAlias=$(mse_proxy_tunnel_marker)" 2>/dev/null)}; do
+        command_line="$(mse_proxy_process_cmdline "${pid}" 2>/dev/null || true)"
         if [[ "${command_line}" =~ "${pattern}" ]]; then
             printf '%s\n' "${pid}"
             return 0
@@ -981,22 +981,22 @@ _mse_proxy_tunnel_pid() {
     return 1
 }
 
-_mse_proxy_all_tunnel_pids() {
+mse_proxy_all_tunnel_pids() {
     local state_pid=""
-    local marker="HostKeyAlias=$(_mse_proxy_tunnel_marker)"
+    local marker="HostKeyAlias=$(mse_proxy_tunnel_marker)"
     local legacy_pattern='autossh -M 0 -f -N .*ExitOnForwardFailure=yes.*ServerAliveInterval=30.*ServerAliveCountMax=3.*BatchMode=yes.*ConnectionAttempts=1.*NumberOfPasswordPrompts=0.*StrictHostKeyChecking=no.* (-L 127[.]0[.]0[.]1:[0-9]+:127[.]0[.]0[.]1:[0-9]+|-D 127[.]0[.]0[.]1:[0-9]+)'
 
-    state_pid="$(_mse_proxy_state_tunnel_pid 2>/dev/null || true)"
+    state_pid="$(mse_proxy_state_tunnel_pid 2>/dev/null || true)"
     {
         [[ -n "${state_pid}" ]] && printf '%s\n' "${state_pid}"
-        _mse_proxy_find_autossh_pids_by_proc "${marker}" 2>/dev/null
+        mse_proxy_find_autossh_pids_by_proc "${marker}" 2>/dev/null
         # Remove tunnels created by pre-state MSE versions using their full option signature.
-        _mse_proxy_find_autossh_pids_by_proc "${legacy_pattern}" 2>/dev/null
+        mse_proxy_find_autossh_pids_by_proc "${legacy_pattern}" 2>/dev/null
     } | awk '!seen[$0]++'
 }
 
-_mse_proxy_git_ssh_proxy_command() {
-    local socks_port="$(_mse_proxy_socks_port)"
+mse_proxy_git_ssh_proxy_command() {
+    local socks_port="$(mse_proxy_socks_port)"
     local nc_help=""
 
     if command -v nc >/dev/null 2>&1; then
@@ -1013,9 +1013,9 @@ _mse_proxy_git_ssh_proxy_command() {
     return 1
 }
 
-_mse_proxy_enable_env() {
-    local http_url="$(_mse_proxy_http_url)"
-    local socks_remote_dns_url="$(_mse_proxy_socks_remote_dns_url)"
+mse_proxy_enable_env() {
+    local http_url="$(mse_proxy_http_url)"
+    local socks_remote_dns_url="$(mse_proxy_socks_remote_dns_url)"
     local git_proxy_command=""
 
     export https_proxy="${http_url}"
@@ -1025,27 +1025,27 @@ _mse_proxy_enable_env() {
     # Prefer remote DNS resolution whenever a client honors SOCKS5h.
     export all_proxy="${socks_remote_dns_url:-${http_url}}"
     export ALL_PROXY="${all_proxy}"
-    export no_proxy="${MSE_PROXY_NO_PROXY:-$(_mse_proxy_default_no_proxy)}"
+    export no_proxy="${MSE_PROXY_NO_PROXY:-$(mse_proxy_default_no_proxy)}"
     export NO_PROXY="${no_proxy}"
 
     # SSH ignores HTTP proxy variables; both compute and Linux login nodes need SOCKS.
-    if _mse_proxy_is_compute_node || _mse_proxy_requires_clashctl_backend; then
-        if git_proxy_command="$(_mse_proxy_git_ssh_proxy_command)"; then
+    if mse_proxy_is_compute_node || mse_proxy_requires_clashctl_backend; then
+        if git_proxy_command="$(mse_proxy_git_ssh_proxy_command)"; then
             if (( ! _MSE_PROXY_GIT_SSH_COMMAND_OWNED )); then
                 _MSE_PROXY_GIT_SSH_COMMAND_WAS_SET=${+GIT_SSH_COMMAND}
                 _MSE_PROXY_GIT_SSH_COMMAND_PREVIOUS="${GIT_SSH_COMMAND:-}"
             fi
             export GIT_SSH_COMMAND="ssh -o ProxyCommand='${git_proxy_command}'"
             _MSE_PROXY_GIT_SSH_COMMAND_OWNED=1
-            if ! _mse_proxy_is_quiet; then
+            if ! mse_proxy_is_quiet; then
                 echo -e '\texport \033[1;35mGIT_SSH_COMMAND\033[0m=ssh via SOCKS5 proxy'
             fi
-        elif ! _mse_proxy_is_quiet; then
+        elif ! mse_proxy_is_quiet; then
             echo "proxy.on: Git SSH proxy unavailable; install ncat or an nc with SOCKS5 -X/-x support"
         fi
     fi
 
-    if ! _mse_proxy_is_quiet; then
+    if ! mse_proxy_is_quiet; then
         echo -e '\texport \033[1;35mhttps_proxy\033[0m='${https_proxy}
         echo -e '\texport \033[1;35mhttp_proxy\033[0m='${http_proxy}
         echo -e '\texport \033[1;35mall_proxy\033[0m='${all_proxy}
@@ -1054,7 +1054,7 @@ _mse_proxy_enable_env() {
     fi
 }
 
-_mse_proxy_disable_env() {
+mse_proxy_disable_env() {
     unset https_proxy
     unset http_proxy
     unset all_proxy
@@ -1075,12 +1075,12 @@ _mse_proxy_disable_env() {
     unset NO_PROXY
 }
 
-_mse_proxy_runtime_proxychains_conf() {
-    _mse_proxy_require_port >/dev/null || return 1
+mse_proxy_runtime_proxychains_conf() {
+    mse_proxy_require_port >/dev/null || return 1
     local runtime_conf="${TMPDIR:-/tmp}/mse-proxychains-${UID:-$(id -u)}-${MSE_PROXY_PORT:-${MSE_PROXY_SOCKS_PORT}}.conf"
-    local socks_port="$(_mse_proxy_socks_port)"
+    local socks_port="$(mse_proxy_socks_port)"
     local protocol=socks5 proxy_host="${MSE_PROXY_HOST}" proxy_port="${socks_port}"
-    if _mse_proxy_is_external; then
+    if mse_proxy_is_external; then
         if [[ -n "$socks_port" ]]; then
             proxy_host="${MSE_PROXY_SOCKS_HOST}"
         else
@@ -1103,7 +1103,7 @@ EOF
     printf '%s\n' "${runtime_conf}"
 }
 
-_mse_proxy_start_tunnel() {
+mse_proxy_start_tunnel() {
     local upstream_host="$1"
     local autossh_bin=""
     local existing_pid=""
@@ -1111,22 +1111,22 @@ _mse_proxy_start_tunnel() {
     local proxy_mode=""
     local forward_args=()
 
-    autossh_bin="$(_mse_proxy_autossh_bin)"
+    autossh_bin="$(mse_proxy_autossh_bin)"
     [[ -n "${autossh_bin}" ]] || {
         echo "proxy.on: autossh not found in PATH"
         return 1
     }
-    proxy_mode="$(_mse_proxy_mode_setting)"
+    proxy_mode="$(mse_proxy_mode_setting)"
 
-    existing_pid="$(_mse_proxy_tunnel_pid "${upstream_host}")"
+    existing_pid="$(mse_proxy_tunnel_pid "${upstream_host}")"
     if [[ -n "${existing_pid}" ]]; then
-        if _mse_proxy_required_ports_open && _mse_proxy_probe_local_proxy; then
-            _mse_proxy_stop_all_tunnels "${existing_pid}" || {
+        if mse_proxy_required_ports_open && mse_proxy_probe_local_proxy; then
+            mse_proxy_stop_all_tunnels "${existing_pid}" || {
                 echo "proxy.on: failed to remove stale MSE tunnels"
                 return 1
             }
-            _mse_proxy_record_tunnel_state "${existing_pid}" >/dev/null 2>&1 || true
-            if ! _mse_proxy_is_quiet; then
+            mse_proxy_record_tunnel_state "${existing_pid}" >/dev/null 2>&1 || true
+            if ! mse_proxy_is_quiet; then
                 echo "proxy tunnel already running via ${upstream_host} (pid=${existing_pid})"
             fi
             return 0
@@ -1135,12 +1135,12 @@ _mse_proxy_start_tunnel() {
     fi
 
     # A compute node owns at most one MSE tunnel. Remove stale and pre-state tunnels first.
-    _mse_proxy_stop_all_tunnels || {
+    mse_proxy_stop_all_tunnels || {
         echo "proxy.on: failed to remove stale MSE tunnels"
         return 1
     }
 
-    if _mse_proxy_required_ports_open; then
+    if mse_proxy_required_ports_open; then
         echo "proxy.on: required local proxy ports are occupied by an unmanaged process"
         return 1
     fi
@@ -1149,8 +1149,8 @@ _mse_proxy_start_tunnel() {
         forward_args=(-D "127.0.0.1:${MSE_PROXY_PORT}")
     else
         forward_args=(-L "127.0.0.1:${MSE_PROXY_PORT}:127.0.0.1:${MSE_PROXY_PORT}")
-        if [[ "$(_mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
-            forward_args+=(-L "127.0.0.1:$(_mse_proxy_socks_port):127.0.0.1:$(_mse_proxy_socks_port)")
+        if [[ "$(mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
+            forward_args+=(-L "127.0.0.1:$(mse_proxy_socks_port):127.0.0.1:$(mse_proxy_socks_port)")
         fi
     fi
 
@@ -1160,12 +1160,12 @@ _mse_proxy_start_tunnel() {
         -o ServerAliveInterval=30 \
         -o ServerAliveCountMax=3 \
         -o BatchMode=yes \
-        -o ConnectTimeout="$(_mse_proxy_timeout_seconds "${MSE_PROXY_SSH_CONNECT_TIMEOUT}" 5)" \
+        -o ConnectTimeout="$(mse_proxy_timeout_seconds "${MSE_PROXY_SSH_CONNECT_TIMEOUT}" 5)" \
         -o ConnectionAttempts=1 \
         -o NumberOfPasswordPrompts=0 \
         -o StrictHostKeyChecking=no \
         -o UserKnownHostsFile=/dev/null \
-        -o "HostKeyAlias=$(_mse_proxy_tunnel_marker)" \
+        -o "HostKeyAlias=$(mse_proxy_tunnel_marker)" \
         "${forward_args[@]}" \
         "${upstream_host}" || {
             echo "proxy.on: failed to start autossh tunnel via ${upstream_host}"
@@ -1173,125 +1173,125 @@ _mse_proxy_start_tunnel() {
         }
 
     sleep 1
-    started_pid="$(_mse_proxy_tunnel_pid "${upstream_host}" 2>/dev/null || true)"
-    if [[ -z "${started_pid}" ]] || ! _mse_proxy_record_tunnel_state "${started_pid}"; then
+    started_pid="$(mse_proxy_tunnel_pid "${upstream_host}" 2>/dev/null || true)"
+    if [[ -z "${started_pid}" ]] || ! mse_proxy_record_tunnel_state "${started_pid}"; then
         echo "proxy.on: tunnel started but its managed process could not be identified"
-        _mse_proxy_stop_all_tunnels
+        mse_proxy_stop_all_tunnels
         return 1
     fi
-    if ! _mse_proxy_required_ports_open; then
+    if ! mse_proxy_required_ports_open; then
         echo "proxy.on: tunnel start returned but required local proxy ports are still unavailable"
-        _mse_proxy_stop_tunnel "${upstream_host}"
+        mse_proxy_stop_tunnel "${upstream_host}"
         return 1
     fi
-    if ! _mse_proxy_probe_local_proxy; then
+    if ! mse_proxy_probe_local_proxy; then
         echo "proxy.on: tunnel via ${upstream_host} is up but proxy probe failed"
-        _mse_proxy_stop_tunnel "${upstream_host}"
+        mse_proxy_stop_tunnel "${upstream_host}"
         return 1
     fi
 
-    if ! _mse_proxy_is_quiet; then
+    if ! mse_proxy_is_quiet; then
         echo "proxy tunnel started via ${upstream_host}"
     fi
 }
 
-_mse_proxy_stop_tunnel() {
-    _mse_proxy_stop_all_tunnels
+mse_proxy_stop_tunnel() {
+    mse_proxy_stop_all_tunnels
 }
 
-_mse_proxy_stop_all_tunnels() {
+mse_proxy_stop_all_tunnels() {
     local keep_pid="${1:-}"
     local pids=""
     local pid=""
     local remaining=""
     local stop_rc=0
 
-    for pid in ${(@f)$(_mse_proxy_all_tunnel_pids 2>/dev/null)}; do
+    for pid in ${(@f)$(mse_proxy_all_tunnel_pids 2>/dev/null)}; do
         [[ -n "${pid}" && "${pid}" != "${keep_pid}" ]] && pids+="${pid} "
     done
     if [[ -n "${pids}" ]]; then
         kill ${=pids} >/dev/null 2>&1 || true
         sleep 1
-        for pid in ${(@f)$(_mse_proxy_all_tunnel_pids 2>/dev/null)}; do
+        for pid in ${(@f)$(mse_proxy_all_tunnel_pids 2>/dev/null)}; do
             [[ -n "${pid}" && "${pid}" != "${keep_pid}" ]] && remaining+="${pid} "
         done
         if [[ -n "${remaining}" ]]; then
             kill -9 ${=remaining} >/dev/null 2>&1 || true
             sleep 1
-            remaining="$(_mse_proxy_all_tunnel_pids 2>/dev/null | while IFS= read -r pid; do
+            remaining="$(mse_proxy_all_tunnel_pids 2>/dev/null | while IFS= read -r pid; do
                 [[ -n "${pid}" && "${pid}" != "${keep_pid}" ]] && printf '%s ' "${pid}"
             done)"
             [[ -z "${remaining}" ]] || stop_rc=1
         fi
     fi
     if [[ -z "${keep_pid}" ]]; then
-        _mse_proxy_clear_tunnel_state
+        mse_proxy_clear_tunnel_state
     fi
     return "${stop_rc}"
 }
 
-_mse_proxy_mode() {
-    if _mse_proxy_is_compute_node; then
+mse_proxy_mode() {
+    if mse_proxy_is_compute_node; then
         printf '%s\n' "compute"
-    elif _mse_proxy_port_open "127.0.0.1" "${MSE_PROXY_PORT}"; then
+    elif mse_proxy_port_open "127.0.0.1" "${MSE_PROXY_PORT}"; then
         printf '%s\n' "direct"
     else
         printf '%s\n' "direct"
     fi
 }
 
-_func_proxy_on() {
+func_proxy_on() {
     local mode=""
     local upstream_host=""
     local candidate=""
     local proxy_mode=""
     typeset -a upstream_candidates=()
 
-    _mse_proxy_require_mode || return 1
-    mode="$(_mse_proxy_mode)"
-    proxy_mode="$(_mse_proxy_mode_setting)"
+    mse_proxy_require_mode || return 1
+    mode="$(mse_proxy_mode)"
+    proxy_mode="$(mse_proxy_mode_setting)"
 
     if [[ "${proxy_mode}" == "origin" ]]; then
-        _mse_proxy_disable_env
-        _mse_proxy_alias_log "proxy.on: ${MSE_PROXY_MODE}，本节点直接使用自己的网络，无需代理"
+        mse_proxy_disable_env
+        mse_proxy_alias_log "proxy.on: ${MSE_PROXY_MODE}，本节点直接使用自己的网络，无需代理"
         return 0
     fi
 
-    if _mse_proxy_is_external; then
-        _mse_proxy_sync_ports || return 1
+    if mse_proxy_is_external; then
+        mse_proxy_sync_ports || return 1
     fi
 
     if [[ "${proxy_mode}" == "clash-local" ]]; then
-        _mse_proxy_require_clashctl_backend || return 1
-        _mse_proxy_require_clashctl_runtime || return 1
-        _mse_proxy_sync_clashctl_ports || return 1
-        _mse_proxy_alias_log "proxy.on: linux backend -> clashctl on"
+        mse_proxy_require_clashctl_backend || return 1
+        mse_proxy_require_clashctl_runtime || return 1
+        mse_proxy_sync_clashctl_ports || return 1
+        mse_proxy_alias_log "proxy.on: linux backend -> clashctl on"
         clashctl on || return
-        _mse_proxy_sync_clashctl_ports || return 1
-        _mse_proxy_require_port || return 1
-        if ! _mse_proxy_required_ports_open; then
+        mse_proxy_sync_clashctl_ports || return 1
+        mse_proxy_require_port || return 1
+        if ! mse_proxy_required_ports_open; then
             echo "proxy.on: required local proxy ports are not all listening"
             return 1
         fi
-        _mse_proxy_enable_env
+        mse_proxy_enable_env
         return 0
     fi
 
     if [[ "${mode}" == "compute" ]]; then
         if [[ "${proxy_mode}" == "clash" ]]; then
-            _mse_proxy_require_clashctl_runtime || return 1
-            _mse_proxy_sync_clashctl_ports || return 1
+            mse_proxy_require_clashctl_runtime || return 1
+            mse_proxy_sync_clashctl_ports || return 1
         fi
-        _mse_proxy_assign_port_if_needed || return 1
-        _mse_proxy_require_port || return 1
-        upstream_candidates=("${(@f)$(_mse_proxy_upstream_candidates 2>/dev/null)}")
+        mse_proxy_assign_port_if_needed || return 1
+        mse_proxy_require_port || return 1
+        upstream_candidates=("${(@f)$(mse_proxy_upstream_candidates 2>/dev/null)}")
         [[ ${#upstream_candidates[@]} -gt 0 ]] || {
             echo "proxy.on: failed to detect upstream login host; set MSE_PROXY_UPSTREAM_HOST manually"
             return 1
         }
         for candidate in "${upstream_candidates[@]}"; do
             [[ -n "${candidate}" ]] || continue
-            if _mse_proxy_start_tunnel "${candidate}"; then
+            if mse_proxy_start_tunnel "${candidate}"; then
                 upstream_host="${candidate}"
                 break
             fi
@@ -1302,7 +1302,7 @@ _func_proxy_on() {
             echo "proxy.on: set MSE_PROXY_UPSTREAM_HOST=<loginXX> manually if auto detection is wrong"
             return 1
         }
-        if ! _mse_proxy_is_quiet; then
+        if ! mse_proxy_is_quiet; then
             echo "proxy mode: ${proxy_mode}"
             if [[ "${proxy_mode}" == "via-login" ]]; then
                 echo "proxy tunnel type: dynamic-socks"
@@ -1310,174 +1310,174 @@ _func_proxy_on() {
                 echo "proxy tunnel type: local-forward"
             fi
             echo "proxy upstream: ${upstream_host}:${MSE_PROXY_PORT}"
-            if [[ "${proxy_mode}" == "clash" && "$(_mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
-                echo "proxy upstream socks: ${upstream_host}:$(_mse_proxy_socks_port)"
+            if [[ "${proxy_mode}" == "clash" && "$(mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
+                echo "proxy upstream socks: ${upstream_host}:$(mse_proxy_socks_port)"
             fi
         fi
     else
-        if ! _mse_proxy_is_quiet; then
+        if ! mse_proxy_is_quiet; then
             echo "proxy mode: ${proxy_mode}"
             echo "proxy node role: direct"
         fi
         if [[ "${proxy_mode}" == "via-login" ]]; then
-            _mse_proxy_disable_env
-            _mse_proxy_alias_log "proxy.on: 登录端为 origin，本节点直接使用自己的网络，无需代理"
+            mse_proxy_disable_env
+            mse_proxy_alias_log "proxy.on: 登录端为 origin，本节点直接使用自己的网络，无需代理"
             return 0
         fi
-        if _mse_proxy_uses_clashctl_backend; then
-            _mse_proxy_require_clashctl_backend || return 1
-            _mse_proxy_require_clashctl_runtime || return 1
-            _mse_proxy_sync_clashctl_ports || return 1
-            _mse_proxy_alias_log "proxy.on: linux backend -> clashctl on"
+        if mse_proxy_uses_clashctl_backend; then
+            mse_proxy_require_clashctl_backend || return 1
+            mse_proxy_require_clashctl_runtime || return 1
+            mse_proxy_sync_clashctl_ports || return 1
+            mse_proxy_alias_log "proxy.on: linux backend -> clashctl on"
             clashctl on || return
-            _mse_proxy_sync_clashctl_ports || return 1
+            mse_proxy_sync_clashctl_ports || return 1
         fi
-        _mse_proxy_require_port || return 1
-        if ! _mse_proxy_required_ports_open; then
+        mse_proxy_require_port || return 1
+        if ! mse_proxy_required_ports_open; then
             echo "proxy.on: required local proxy ports are not all listening"
             return 1
         fi
     fi
 
-    _mse_proxy_enable_env
+    mse_proxy_enable_env
 }
 
-_func_proxy_off() {
+func_proxy_off() {
     local mode=""
     local proxy_mode=""
     local clashctl_rc=0
     local tunnel_rc=0
     local used_clashctl_backend=0
 
-    mode="$(_mse_proxy_mode)"
-    proxy_mode="$(_mse_proxy_mode_setting)"
+    mode="$(mse_proxy_mode)"
+    proxy_mode="$(mse_proxy_mode_setting)"
 
-    if _mse_proxy_requires_clashctl_backend; then
+    if mse_proxy_requires_clashctl_backend; then
         used_clashctl_backend=1
-        if _mse_clashctl_available; then
+        if mse_clashctl_available; then
             clashctl off -e >/dev/null 2>&1 || clashctl_rc=$?
         else
             clashctl_rc=1
-            if ! _mse_proxy_is_quiet; then
+            if ! mse_proxy_is_quiet; then
                 echo "proxy.off: clashctl backend is unavailable; run mse deploy with the clashctl step"
             fi
         fi
     fi
 
-    _mse_proxy_disable_env
+    mse_proxy_disable_env
 
     if [[ "${proxy_mode}" == "origin" ]]; then
-        _mse_proxy_alias_log "proxy.off: 已清理代理环境变量（${MSE_PROXY_MODE}，本节点不使用代理）"
+        mse_proxy_alias_log "proxy.off: 已清理代理环境变量（${MSE_PROXY_MODE}，本节点不使用代理）"
         return 0
     fi
 
     if [[ "${mode}" == "compute" ]]; then
-        if ! _mse_proxy_is_quiet; then
+        if ! mse_proxy_is_quiet; then
             echo "proxy.off: stopping autossh tunnels for compute node"
         fi
-        _mse_proxy_stop_all_tunnels || tunnel_rc=$?
+        mse_proxy_stop_all_tunnels || tunnel_rc=$?
     fi
 
     if (( clashctl_rc != 0 )); then
-        _mse_proxy_alias_log "proxy.off: terminal proxy environment cleared, but clashctl reported an error"
+        mse_proxy_alias_log "proxy.off: terminal proxy environment cleared, but clashctl reported an error"
         return "${clashctl_rc}"
     fi
     if (( tunnel_rc != 0 )); then
-        _mse_proxy_alias_log "proxy.off: terminal proxy environment cleared, but managed tunnel cleanup failed"
+        mse_proxy_alias_log "proxy.off: terminal proxy environment cleared, but managed tunnel cleanup failed"
         return "${tunnel_rc}"
     fi
 
     if [[ "${mode}" == "compute" ]]; then
-        _mse_proxy_alias_log "proxy.off: terminal proxy disabled; managed autossh tunnels stopped"
+        mse_proxy_alias_log "proxy.off: terminal proxy disabled; managed autossh tunnels stopped"
     elif (( used_clashctl_backend == 1 )); then
-        _mse_proxy_alias_log "proxy.off: terminal proxy disabled; mihomo remains running"
+        mse_proxy_alias_log "proxy.off: terminal proxy disabled; mihomo remains running"
     else
-        _mse_proxy_alias_log "proxy.off: terminal proxy disabled; external proxy client unchanged"
+        mse_proxy_alias_log "proxy.off: terminal proxy disabled; external proxy client unchanged"
     fi
     return 0
 }
 
-_func_proxy_status() {
+func_proxy_status() {
     local mode=""
     local upstream_host=""
     local tunnel_pid=""
     local proxy_mode=""
     local runtime_conf=""
 
-    _mse_proxy_require_mode || return 1
+    mse_proxy_require_mode || return 1
 
-    if [[ "$(_mse_proxy_mode_setting)" == "origin" ]]; then
-        echo "proxy node role: $(_mse_proxy_mode)"
+    if [[ "$(mse_proxy_mode_setting)" == "origin" ]]; then
+        echo "proxy node role: $(mse_proxy_mode)"
         echo "proxy mode: ${MSE_PROXY_MODE} (本节点不使用代理)"
         echo "proxy env http: ${http_proxy:-<unset>}"
         echo "proxy env socks: ${all_proxy:-<unset>}"
         return 0
     fi
 
-    if _mse_proxy_is_external; then
-        _mse_proxy_sync_ports || return 1
+    if mse_proxy_is_external; then
+        mse_proxy_sync_ports || return 1
         if [[ -n "${http_proxy:-}${https_proxy:-}${all_proxy:-}${HTTP_PROXY:-}${HTTPS_PROXY:-}${ALL_PROXY:-}" ]]; then
-            MSE_PROXY_QUIET=1 _mse_proxy_enable_env
+            MSE_PROXY_QUIET=1 mse_proxy_enable_env
         fi
-    elif _mse_proxy_requires_clashctl_runtime; then
-        _mse_proxy_sync_clashctl_ports >/dev/null 2>&1 || true
+    elif mse_proxy_requires_clashctl_runtime; then
+        mse_proxy_sync_clashctl_ports >/dev/null 2>&1 || true
     fi
-    mode="$(_mse_proxy_mode)"
-    proxy_mode="$(_mse_proxy_mode_setting)"
+    mode="$(mse_proxy_mode)"
+    proxy_mode="$(mse_proxy_mode_setting)"
     echo "proxy node role: ${mode}"
     echo "proxy mode: ${proxy_mode}"
     echo "proxy env http: ${http_proxy:-<unset>}"
     echo "proxy env socks: ${all_proxy:-<unset>}"
     echo "proxy http port: ${MSE_PROXY_PORT:-<unset>}"
-    echo "proxy socks port: $(_mse_proxy_socks_port 2>/dev/null || echo '<unset>')"
-    if _mse_proxy_is_external; then
+    echo "proxy socks port: $(mse_proxy_socks_port 2>/dev/null || echo '<unset>')"
+    if mse_proxy_is_external; then
         echo "proxy discovery: ${MSE_PROXY_SOURCE}"
         if [[ -n "${MSE_PROXY_PORT:-}" ]]; then
-            echo "proxy HTTP endpoint: $(_mse_proxy_http_url)"
+            echo "proxy HTTP endpoint: $(mse_proxy_http_url)"
         else
             echo 'proxy HTTP endpoint: <unavailable>'
         fi
-        echo "proxy SOCKS endpoint: $(_mse_proxy_socks_remote_dns_url || echo '<unavailable>')"
+        echo "proxy SOCKS endpoint: $(mse_proxy_socks_remote_dns_url || echo '<unavailable>')"
         echo "proxy client: externally managed"
         return 0
     fi
-    runtime_conf="$(_mse_proxy_runtime_proxychains_conf 2>/dev/null || echo '<unavailable: MSE_PROXY_PORT unset>')"
-    echo "autossh: $(_mse_proxy_autossh_bin || echo '<missing>')"
-    echo "proxychains: $(_mse_proxy_proxychains_bin || echo '<missing>')"
+    runtime_conf="$(mse_proxy_runtime_proxychains_conf 2>/dev/null || echo '<unavailable: MSE_PROXY_PORT unset>')"
+    echo "autossh: $(mse_proxy_autossh_bin || echo '<missing>')"
+    echo "proxychains: $(mse_proxy_proxychains_bin || echo '<missing>')"
     echo "proxychains conf: ${runtime_conf}"
-    if _mse_proxy_requires_clashctl_backend; then
+    if mse_proxy_requires_clashctl_backend; then
         echo "proxy backend: clashctl (required)"
-        if _mse_clashctl_runtime_ready; then
+        if mse_clashctl_runtime_ready; then
             echo "clashctl: ready"
             echo "proxy alias on: clashctl on + mse env sync"
             echo "proxy alias off: clashctl off -e + mse env cleanup"
-            echo "clashctl proxy port: $(_mse_clashctl_proxy_port 2>/dev/null || echo '<unknown>')"
-            echo "clashctl socks port: $(_mse_clashctl_socks_port 2>/dev/null || echo '<unknown>')"
+            echo "clashctl proxy port: $(mse_clashctl_proxy_port 2>/dev/null || echo '<unknown>')"
+            echo "clashctl socks port: $(mse_clashctl_socks_port 2>/dev/null || echo '<unknown>')"
             echo "== clashctl status =="
             clashctl status 2>/dev/null || true
-        elif _mse_clashctl_available; then
+        elif mse_clashctl_available; then
             echo "clashctl: installed, runtime not ready"
-            echo "clashctl issue: $(_mse_clashctl_runtime_diagnostic 2>&1 || true)"
+            echo "clashctl issue: $(mse_clashctl_runtime_diagnostic 2>&1 || true)"
         else
             echo "clashctl: not ready"
-            echo "clashctl issue: $(_mse_clashctl_install_diagnostic 2>&1 || true)"
+            echo "clashctl issue: $(mse_clashctl_install_diagnostic 2>&1 || true)"
         fi
-    elif [[ "$(_mse_proxy_mode_setting)" == "clash" && "${_OS}" != "Linux" ]]; then
+    elif [[ "$(mse_proxy_mode_setting)" == "clash" && "${_OS}" != "Linux" ]]; then
         echo "proxy backend: external client"
-    elif [[ "$(_mse_proxy_mode_setting)" == "clash" ]]; then
+    elif [[ "$(mse_proxy_mode_setting)" == "clash" ]]; then
         echo "proxy backend: autossh -> upstream Clash"
-        if _mse_clashctl_runtime_ready; then
+        if mse_clashctl_runtime_ready; then
             echo "clashctl runtime: ready (shared ports only)"
         else
             echo "clashctl runtime: unavailable"
-            echo "clashctl runtime issue: $(_mse_clashctl_runtime_diagnostic 2>&1 || true)"
+            echo "clashctl runtime issue: $(mse_clashctl_runtime_diagnostic 2>&1 || true)"
         fi
         echo "proxy alias on: compute tunnel via upstream proxy"
         echo "proxy alias off: clear env + stop compute tunnel"
     fi
 
-    if _mse_proxy_is_compute_node && [[ "${proxy_mode}" != "clash-local" ]]; then
-        upstream_host="$(_mse_proxy_upstream_host 2>/dev/null || true)"
+    if mse_proxy_is_compute_node && [[ "${proxy_mode}" != "clash-local" ]]; then
+        upstream_host="$(mse_proxy_upstream_host 2>/dev/null || true)"
         echo "proxy upstream: ${upstream_host:-<unknown>}"
         if [[ "${proxy_mode}" == "via-login" ]]; then
             echo "proxy tunnel type: dynamic-socks"
@@ -1485,16 +1485,16 @@ _func_proxy_status() {
             echo "proxy tunnel type: local-forward"
         fi
         if [[ -n "${upstream_host}" ]]; then
-            tunnel_pid="$(_mse_proxy_tunnel_pid "${upstream_host}")"
+            tunnel_pid="$(mse_proxy_tunnel_pid "${upstream_host}")"
             echo "proxy tunnel pid: ${tunnel_pid:-<not running>}"
         fi
     fi
 
     if [[ -z "${MSE_PROXY_PORT:-}" ]]; then
         echo "local proxy port: <unset>"
-    elif _mse_proxy_port_open "127.0.0.1" "${MSE_PROXY_PORT}"; then
+    elif mse_proxy_port_open "127.0.0.1" "${MSE_PROXY_PORT}"; then
         echo "local proxy port ${MSE_PROXY_PORT}: listening"
-        if _mse_proxy_probe_local_proxy; then
+        if mse_proxy_probe_local_proxy; then
             echo "local proxy probe: ok"
         else
             echo "local proxy probe: failed"
@@ -1502,16 +1502,16 @@ _func_proxy_status() {
     else
         echo "local proxy port ${MSE_PROXY_PORT}: closed"
     fi
-    if [[ "$(_mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
-        if _mse_proxy_port_open "127.0.0.1" "$(_mse_proxy_socks_port)"; then
-            echo "local socks port $(_mse_proxy_socks_port): listening"
+    if [[ "$(mse_proxy_socks_port)" != "${MSE_PROXY_PORT}" ]]; then
+        if mse_proxy_port_open "127.0.0.1" "$(mse_proxy_socks_port)"; then
+            echo "local socks port $(mse_proxy_socks_port): listening"
         else
-            echo "local socks port $(_mse_proxy_socks_port): closed"
+            echo "local socks port $(mse_proxy_socks_port): closed"
         fi
     fi
 }
 
-_func_proxy_test() {
+func_proxy_test() {
     local runtime_conf=""
     local proxy_mode=""
     local urls=()
@@ -1526,17 +1526,17 @@ _func_proxy_test() {
         echo "proxy.test: curl not found"
         return 1
     }
-    _mse_proxy_require_mode || return 1
-    if [[ "$(_mse_proxy_mode_setting)" == "origin" ]]; then
+    mse_proxy_require_mode || return 1
+    if [[ "$(mse_proxy_mode_setting)" == "origin" ]]; then
         echo "proxy.test: 当前为 origin+origin，未启用代理"
         return 1
     fi
-    _mse_proxy_require_clashctl_runtime || return 1
-    _mse_proxy_sync_ports || return 1
-    if _mse_proxy_is_external; then
-        MSE_PROXY_QUIET=1 _mse_proxy_enable_env
-        [[ -n "${MSE_PROXY_PORT:-}" ]] && endpoints+=("$(_mse_proxy_http_url)")
-        [[ -n "${MSE_PROXY_SOCKS_PORT:-}" ]] && endpoints+=("$(_mse_proxy_socks_remote_dns_url)")
+    mse_proxy_require_clashctl_runtime || return 1
+    mse_proxy_sync_ports || return 1
+    if mse_proxy_is_external; then
+        MSE_PROXY_QUIET=1 mse_proxy_enable_env
+        [[ -n "${MSE_PROXY_PORT:-}" ]] && endpoints+=("$(mse_proxy_http_url)")
+        [[ -n "${MSE_PROXY_SOCKS_PORT:-}" ]] && endpoints+=("$(mse_proxy_socks_remote_dns_url)")
         # Test every discovered protocol, including HTTP and HTTPS traffic.
         # Ignore curlrc and bypass rules so a direct request cannot look like
         # a successful proxy test.
@@ -1555,9 +1555,9 @@ _func_proxy_test() {
         done
         return "$failed"
     fi
-    _mse_proxy_require_port || return 1
-    runtime_conf="$(_mse_proxy_runtime_proxychains_conf)"
-    proxy_mode="$(_mse_proxy_mode_setting)"
+    mse_proxy_require_port || return 1
+    runtime_conf="$(mse_proxy_runtime_proxychains_conf)"
+    proxy_mode="$(mse_proxy_mode_setting)"
 
     if [[ "${proxy_mode}" == "via-login" ]]; then
         urls=(
@@ -1588,7 +1588,7 @@ _func_proxy_test() {
         fi
     done
 
-    if [[ -n "$(_mse_proxy_proxychains_bin)" ]]; then
+    if [[ -n "$(mse_proxy_proxychains_bin)" ]]; then
         echo "== curl via proxychains =="
         for url in "${urls[@]}"; do
             short="${url#*|}"
@@ -1597,7 +1597,7 @@ _func_proxy_test() {
             code=$(env \
                 -u http_proxy -u https_proxy -u all_proxy \
                 -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
-                "$(_mse_proxy_proxychains_bin)" -f "${runtime_conf}" \
+                "$(mse_proxy_proxychains_bin)" -f "${runtime_conf}" \
                 curl -I -s -o /dev/null -w '%{http_code}' \
                 --max-time 8 "${url}" 2>/dev/null)
             if [[ "${code}" != "000" && -n "${code}" ]]; then
@@ -1612,25 +1612,25 @@ _func_proxy_test() {
     return ${failed}
 }
 
-_func_proxy_exec() {
+func_proxy_exec() {
     local proxychains_bin=""
     local runtime_conf=""
 
-    _mse_proxy_require_mode || return 1
-    if [[ "$(_mse_proxy_mode_setting)" == "origin" ]]; then
+    mse_proxy_require_mode || return 1
+    if [[ "$(mse_proxy_mode_setting)" == "origin" ]]; then
         [[ $# -gt 0 ]] || {
             echo "usage: proxy.exec <command> [args...]"
             return 1
         }
-        _mse_proxy_disable_env
+        mse_proxy_disable_env
         "$@"
         return $?
     fi
-    _mse_proxy_require_clashctl_runtime || return 1
-    _mse_proxy_sync_ports || return 1
-    proxychains_bin="$(_mse_proxy_proxychains_bin)"
-    _mse_proxy_require_port || return 1
-    runtime_conf="$(_mse_proxy_runtime_proxychains_conf)"
+    mse_proxy_require_clashctl_runtime || return 1
+    mse_proxy_sync_ports || return 1
+    proxychains_bin="$(mse_proxy_proxychains_bin)"
+    mse_proxy_require_port || return 1
+    runtime_conf="$(mse_proxy_runtime_proxychains_conf)"
     [[ -n "${proxychains_bin}" ]] || {
         echo "proxy.exec: proxychains4 not found in PATH"
         return 1
@@ -1640,7 +1640,7 @@ _func_proxy_exec() {
         return 1
     }
 
-    if _mse_proxy_is_external; then
+    if mse_proxy_is_external; then
         env -u http_proxy -u https_proxy -u all_proxy \
             -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY \
             "${proxychains_bin}" -f "${runtime_conf}" "$@"
@@ -1649,13 +1649,13 @@ _func_proxy_exec() {
     fi
 }
 
-_mse_proxy_auto_init() {
+mse_proxy_auto_init() {
     # Each new shell follows its own platform policy, not inherited proxy vars.
     # Do not stop shared clients/tunnels or run network probes during startup.
-    _mse_proxy_disable_env
-    if [[ "${_OS}" == macOS ]] && _mse_proxy_is_external; then
-        if _mse_proxy_sync_external_ports system; then
-            MSE_PROXY_QUIET=1 _mse_proxy_enable_env
+    mse_proxy_disable_env
+    if [[ "${_OS}" == macOS ]] && mse_proxy_is_external; then
+        if mse_proxy_sync_external_ports system; then
+            MSE_PROXY_QUIET=1 mse_proxy_enable_env
             echo -e '\tproxy: \033[1;32mon\033[0m | system proxy | run \033[1;35mproxy.off\033[0m to disable in this shell'
             return 0
         fi
@@ -1665,13 +1665,13 @@ _mse_proxy_auto_init() {
 }
 
 unalias proxy.on proxy.off proxy.status proxy.test proxy.exec 2>/dev/null
-alias proxy.on=_func_proxy_on
-alias proxy.off=_func_proxy_off
-alias proxy.status=_func_proxy_status
-alias proxy.test=_func_proxy_test
-alias proxy.exec=_func_proxy_exec
+alias proxy.on=func_proxy_on
+alias proxy.off=func_proxy_off
+alias proxy.status=func_proxy_status
+alias proxy.test=func_proxy_test
+alias proxy.exec=func_proxy_exec
 
-_mse_ssh_slurm_node_auto_zsh_args() {
+mse_ssh_slurm_node_auto_zsh_args() {
     local arg=""
     local expect_value=""
     local host_name=""
@@ -1725,7 +1725,7 @@ _mse_ssh_slurm_node_auto_zsh_args() {
 }
 
 ssh() {
-    if _mse_ssh_slurm_node_auto_zsh_args "$@"; then
+    if mse_ssh_slurm_node_auto_zsh_args "$@"; then
         command ssh -t "$@" zsh -l
     else
         command ssh "$@"
@@ -1841,7 +1841,7 @@ echo -e '\tnew features and issues can be raised at:'
 echo -e '\t\thttps://github.com/hermanzhaozzzz/.my_shell_envs/issues'
 echo '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
 
-_mse_proxy_auto_init
+mse_proxy_auto_init
 
 
 

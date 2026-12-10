@@ -31,7 +31,7 @@ test_same_device_trash_is_selected() {
     mkdir -p "${TEST_TMP}/data/sub"
 
     local picked
-    picked=$(_trash_pick "${TEST_TMP}/data/sub")
+    picked=$(delfile_trash_pick "${TEST_TMP}/data/sub")
     assert_eq "$TRASH_DIR" "$picked" "same-device trash should be picked"
 }
 
@@ -42,7 +42,7 @@ test_missing_candidate_falls_back_to_trash() {
     mkdir -p "${TEST_TMP}/data/sub"
 
     local picked rc
-    picked=$(_trash_pick "${TEST_TMP}/data/sub")
+    picked=$(delfile_trash_pick "${TEST_TMP}/data/sub")
     rc=$?
     assert_eq "${TEST_TMP}/no-such-parent/.mytrash" "$picked" "fallback should use the first TRASH_DIRS entry"
     assert_eq "1" "$rc" "fallback should report no same-device match"
@@ -58,6 +58,26 @@ test_flags_are_ignored() {
     [ ! -e "${TEST_TMP}/data/a.txt" ] || fail_test "target should be moved"
     local count
     count=$(ls -A "$TRASH_DIR" | /usr/bin/grep -c '_a\.txt$')
+    assert_eq "1" "$count" "exactly one trash entry expected"
+}
+
+test_helpers_survive_snapshot_filter() {
+    make_trash_fixture
+    trap cleanup_fixture EXIT
+    echo x > "${TEST_TMP}/data/c.txt"
+
+    # Claude Code 的 shell 快照会丢弃单下划线开头的函数，这里模拟该环境
+    unfunction _trash_dev _trash_pick _trash_dirs 2>/dev/null
+    local name
+    for name in delfile_trash_dev delfile_trash_pick delfile_trash_dirs; do
+        [ -n "${functions[$name]}" ] || fail_test "$name should be defined"
+    done
+
+    func_delfile "${TEST_TMP}/data/c.txt" >/dev/null
+
+    [ ! -e "${TEST_TMP}/data/c.txt" ] || fail_test "target should be moved without _trash_* helpers"
+    local count
+    count=$(ls -A "$TRASH_DIR" | /usr/bin/grep -c '_c\.txt$')
     assert_eq "1" "$count" "exactly one trash entry expected"
 }
 
@@ -106,7 +126,7 @@ test_trash_dirs_lists_existing_only() {
     TRASH_DIRS=("$TRASH_DIR" "${TEST_TMP}/no-such-parent/.mytrash")
 
     local out
-    out=$(_trash_dirs)
+    out=$(delfile_trash_dirs)
     assert_eq "$TRASH_DIR" "$out" "only existing trash dirs should be listed"
 }
 
@@ -142,6 +162,7 @@ test_clear_empties_trash() {
 run_test 'same-device trash is selected' test_same_device_trash_is_selected
 run_test 'missing candidate falls back to TRASH' test_missing_candidate_falls_back_to_trash
 run_test 'rm flags are ignored' test_flags_are_ignored
+run_test 'helpers survive snapshot filter' test_helpers_survive_snapshot_filter
 run_test 'dot and dotdot are refused' test_dot_and_dotdot_are_refused
 run_test 'missing target is reported' test_missing_target_is_reported
 run_test 'mv failure is reported as failure' test_mv_failure_is_not_reported_as_success

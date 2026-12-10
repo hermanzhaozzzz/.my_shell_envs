@@ -6,26 +6,32 @@ if (( ${#TRASH_DIRS[@]} == 0 )); then
 fi
 
 # 设备号：Linux 用 stat -c，macOS 用 stat -f
-_trash_dev(){
+# 助手函数名不要用单个下划线开头：Claude Code 的 shell 快照会丢弃这类函数，
+# 只留下 func_delfile，运行时就会报 "command not found: _trash_pick"。
+delfile_trash_dev(){
     stat -c %d "$1" 2>/dev/null || stat -f %d "$1" 2>/dev/null
 }
 
 # 选同盘的回收站；没有匹配就回退列表里的第一个
-_trash_pick(){
+delfile_trash_pick(){
     local target="$1"
-    local dev=$(_trash_dev "$(dirname "$target")")
+    local dev
+    dev=$(delfile_trash_dev "$(dirname -- "$target")")
     local d
-    for d in "${TRASH_DIRS[@]}"; do
-        [ -d "$(dirname "$d")" ] || continue
-        [ "$(_trash_dev "$(dirname "$d")")" = "$dev" ] && echo "$d" && return 0
-    done
-    echo "${TRASH_DIRS[1]}"
+    if [ -n "$dev" ]; then
+        for d in "${TRASH_DIRS[@]}"; do
+            [ -n "$d" ] || continue
+            [ -d "$(dirname -- "$d")" ] || continue
+            [ "$(delfile_trash_dev "$(dirname -- "$d")")" = "$dev" ] && print -r -- "$d" && return 0
+        done
+    fi
+    print -r -- "${TRASH_DIRS[1]}"
     return 1
 }
 
-_trash_dirs(){
+delfile_trash_dirs(){
     local d
-    for d in "${TRASH_DIRS[@]}"; do [ -d "$d" ] && echo "$d"; done
+    for d in "${TRASH_DIRS[@]}"; do [ -d "$d" ] && print -r -- "$d"; done
 }
 
 # mv命令覆盖rm命令（同盘 rename；时间戳避免重名）
@@ -62,8 +68,12 @@ func_delfile(){
             [ "$ans" = "y" ] || continue
         fi
         local root
-        if ! root=$(_trash_pick "$item"); then
+        if ! root=$(delfile_trash_pick "$item"); then
             echo "⚠ 目标盘上没有我的回收站，回退到 $root（跨盘复制，可能较慢）" >&2
+        fi
+        if [ -z "$root" ]; then
+            echo "✗ 未找到可用的回收站目录: $item" >&2
+            continue
         fi
         mkdir -p "$root" || { echo "✗ 无法创建回收站: $root" >&2; continue; }
         local name=$(basename "$item")
@@ -90,7 +100,7 @@ alias rm=func_delfile
 # 显示回收站中垃圾清单（所有存在的垃圾箱）
 func_dellist(){
     local d
-    for d in $(_trash_dirs); do
+    for d in $(delfile_trash_dirs); do
         [ -d "$d" ] || continue
         echo "=== $d ==="
         eza --no-permissions --time-style long-iso -lh --tree -L 1 --no-user "$d/"
@@ -101,7 +111,7 @@ echo -e '\talias \033[1;35mrm.trash.show\033[0m=func_dellist'
 alias rm.trash.show=func_dellist
 # 找回回收站相应文件（多个垃圾箱时先选择）
 func_delback(){
-    local dirs=($(_trash_dirs))
+    local dirs=($(delfile_trash_dirs))
     local d
     if [ ${#dirs[@]} -eq 1 ]; then
         d=$dirs[1]
@@ -133,7 +143,7 @@ echo -e '\talias \033[1;35mrm.trash.back\033[0m=func_delback'
 alias rm.trash.back=func_delback
 # 清空所有回收站
 func_delclear(){
-    local dirs=($(_trash_dirs))
+    local dirs=($(delfile_trash_dirs))
     echo "确认删除以下回收站的所有文件？？？"
     local d
     for d in $dirs; do [ -d "$d" ] && echo "  $d"; done

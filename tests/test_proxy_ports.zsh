@@ -30,7 +30,7 @@ test_ports_refresh_after_runtime_change() {
     write_runtime $'port: 7890\nsocks-port: 7891'
     load_proxy_helpers
     write_runtime $'port: 8890\nsocks-port: 8891'
-    _mse_proxy_sync_clashctl_ports
+    mse_proxy_sync_clashctl_ports
     assert_eq "8890" "${MSE_PROXY_PORT}" "HTTP port should refresh"
     assert_eq "8891" "${MSE_PROXY_SOCKS_PORT}" "SOCKS port should refresh"
 }
@@ -42,7 +42,7 @@ test_post_load_override_is_overwritten() {
     load_proxy_helpers
     export MSE_PROXY_PORT=7777
     export MSE_PROXY_SOCKS_PORT=7778
-    _mse_proxy_sync_clashctl_ports
+    mse_proxy_sync_clashctl_ports
     assert_eq "7890" "${MSE_PROXY_PORT}" "runtime must overwrite a current-shell HTTP override"
     assert_eq "7891" "${MSE_PROXY_SOCKS_PORT}" "runtime must overwrite a current-shell SOCKS override"
 }
@@ -53,7 +53,7 @@ test_invalid_runtime_clears_stale_ports() {
     write_runtime $'port: 7890\nsocks-port: 7891'
     load_proxy_helpers
     write_runtime 'port: 8890'
-    if _mse_proxy_sync_clashctl_ports; then
+    if mse_proxy_sync_clashctl_ports; then
         fail_test "an incomplete runtime must fail synchronization"
         return 1
     fi
@@ -75,7 +75,7 @@ test_http_only_runtime_is_not_ready() {
     trap 'rm -rf "$TEST_TMP"' EXIT
     write_runtime 'port: 7890'
     load_proxy_helpers
-    if _mse_clashctl_runtime_ready; then
+    if mse_clashctl_runtime_ready; then
         fail_test "a plain HTTP port must not be reused as a SOCKS port"
         return 1
     fi
@@ -91,7 +91,7 @@ test_private_yq_path_is_accepted() {
     chmod +x "${BIN_YQ}"
     write_runtime $'port: 7890\nsocks-port: 7891'
     load_proxy_helpers
-    _mse_clashctl_install_diagnostic \
+    mse_clashctl_install_diagnostic \
         || fail_test "private yq path from clashctl state must be accepted"
 }
 
@@ -102,7 +102,7 @@ test_invalid_mode_does_not_fall_back_to_clash() {
     export MSE_PROXY_PORT=7777
     load_proxy_helpers
     local output=""
-    if output="$(_func_proxy_on 2>&1)"; then
+    if output="$(func_proxy_on 2>&1)"; then
         fail_test "an invalid proxy mode must fail"
         return 1
     fi

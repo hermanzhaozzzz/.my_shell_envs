@@ -1,11 +1,11 @@
 # External proxy discovery for macOS and WSL. No fixed ports or shell overrides.
-_mse_proxy_is_external() {
+mse_proxy_is_external() {
     [[ "${_OS}" == macOS || "${_OS}" == WSL ]] &&
-        [[ "$(_mse_proxy_mode_setting)" == clash ]]
+        [[ "$(mse_proxy_mode_setting)" == clash ]]
 }
 
 # Records: group|host|port. Startup also retains the declared system protocol.
-_mse_proxy_macos_candidates() {
+mse_proxy_macos_candidates() {
     local system_records="" process_records=""
     system_records="$(scutil --proxy 2>/dev/null | awk -v startup="${1:-}" '
         /__SCOPED__|__SUPPLEMENTAL__/ { exit }
@@ -67,7 +67,7 @@ _mse_proxy_macos_candidates() {
         }'
 }
 
-_mse_proxy_windows_candidates() {
+mse_proxy_windows_candidates() {
     local powershell="$(command -v powershell.exe 2>/dev/null)"
     local script="${MSE_REPO_ROOT}/zsh/proxy_windows.ps1"
     # Windows PATH import can be disabled while WSL interop remains available.
@@ -76,12 +76,12 @@ _mse_proxy_windows_candidates() {
     fi
     [[ -n "$powershell" ]] || return 1
     script="$(wslpath -w "$script" 2>/dev/null)" || return 1
-    _mse_proxy_run_with_timeout 10 "$powershell" -NoLogo -NoProfile -NonInteractive \
+    mse_proxy_run_with_timeout 10 "$powershell" -NoLogo -NoProfile -NonInteractive \
         -ExecutionPolicy Bypass -File "$script" 2>/dev/null | tr -d '\r'
 }
 
-_mse_proxy_wsl_candidates() {
-    _mse_proxy_windows_candidates
+mse_proxy_wsl_candidates() {
+    mse_proxy_windows_candidates
     # Also support clients running inside the WSL distribution.
     ss -H -ltnp 2>/dev/null | awk '
         /clash|mihomo|surge|sing-box|singbox|v2ray|xray|shadowsocks|ss-local|trojan|hysteria|nekoray|naive/ {
@@ -95,14 +95,14 @@ _mse_proxy_wsl_candidates() {
         }'
 }
 
-_mse_proxy_external_candidates() {
+mse_proxy_external_candidates() {
     case "${_OS}" in
-        macOS) _mse_proxy_macos_candidates ;;
-        WSL) _mse_proxy_wsl_candidates ;;
+        macOS) mse_proxy_macos_candidates ;;
+        WSL) mse_proxy_wsl_candidates ;;
     esac
 }
 
-_mse_proxy_external_hosts() {
+mse_proxy_external_hosts() {
     local host="$1" group="$2" gateway=""
     if [[ "${_OS}" == WSL && "$group" == Windows-* ]]; then
         case "$host" in
@@ -123,7 +123,7 @@ _mse_proxy_external_hosts() {
     esac
 }
 
-_mse_proxy_external_probe() {
+mse_proxy_external_probe() {
     local protocol="$1" host="$2" port="$3" code=""
     # Explicit --proxy and --noproxy prevent inherited settings bypassing the probe.
     # HTTP must accept CONNECT; a web dashboard returning 200 to GET is not a proxy.
@@ -140,25 +140,25 @@ _mse_proxy_external_probe() {
     fi
 }
 
-_mse_proxy_sync_external_ports() {
+mse_proxy_sync_external_ports() {
     local records="" record="" group="" host="" port="" candidate="" key=""
     local http_host="" http_port="" socks_host="" socks_port=""
     local startup="${1:-}" protocol=""
     local -a groups=() rows=() hosts=()
     local -A seen=()
 
-    _mse_proxy_is_external || return 1
+    mse_proxy_is_external || return 1
     unset MSE_PROXY_PORT MSE_PROXY_SOCKS_PORT MSE_PROXY_SOCKS_HOST MSE_PROXY_SOURCE
     export MSE_PROXY_HOST=127.0.0.1
     if [[ "$startup" == system ]]; then
         # macOS startup adopts explicit system settings without network traffic.
-        records="$(_mse_proxy_macos_candidates system)"
+        records="$(mse_proxy_macos_candidates system)"
     else
         command -v curl >/dev/null 2>&1 || {
             echo 'proxy: curl is required for automatic proxy detection' >&2
             return 1
         }
-        records="$(_mse_proxy_external_candidates)"
+        records="$(mse_proxy_external_candidates)"
     fi
     rows=("${(@f)records}")
     for record in "${rows[@]}"; do
@@ -182,7 +182,7 @@ _mse_proxy_sync_external_ports() {
             if [[ "$startup" == system && "$host" == localhost ]]; then
                 hosts=(localhost)
             else
-                hosts=("${(@f)$(_mse_proxy_external_hosts "$host" "$group")}")
+                hosts=("${(@f)$(mse_proxy_external_hosts "$host" "$group")}")
             fi
             for candidate in "${hosts[@]}"; do
                 key="${group}|${candidate}|${port}|${startup:+$protocol}"
@@ -202,10 +202,10 @@ _mse_proxy_sync_external_ports() {
                             ;;
                     esac
                 else
-                    if [[ -z "$http_port" ]] && _mse_proxy_external_probe http "$candidate" "$port"; then
+                    if [[ -z "$http_port" ]] && mse_proxy_external_probe http "$candidate" "$port"; then
                         http_host="$candidate" http_port="$port"
                     fi
-                    if [[ -z "$socks_port" ]] && _mse_proxy_external_probe socks "$candidate" "$port"; then
+                    if [[ -z "$socks_port" ]] && mse_proxy_external_probe socks "$candidate" "$port"; then
                         socks_host="$candidate" socks_port="$port"
                     fi
                 fi

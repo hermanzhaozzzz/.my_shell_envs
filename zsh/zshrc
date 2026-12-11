@@ -139,7 +139,7 @@ else
     )
 fi
 
-
+[[ -d "$HOME/.grok/completions/zsh" ]] && fpath=("$HOME/.grok/completions/zsh" $fpath)
 source $ZSH/oh-my-zsh.sh
 
 # Apple's native _git repeats repository queries across completion matchers.
@@ -199,7 +199,7 @@ export TMUX_TMPDIR=$HOME/.tmux_tmp_dir/$HOST
 # ------------------------------------------------------------------->>>>>>>>>>
 # 我的可执行文件
 typeset -g MSE_REPO_ROOT="${MSE_REPO_ROOT:-${${(%):-%N}:A:h:h}}"
-export PATH="${MSE_REPO_ROOT}/bin:$PATH"
+export PATH="$HOME/.opencode/bin:$HOME/.grok/bin:${MSE_REPO_ROOT}/bin:$PATH"
 
 # user-local CLI installers
 if [ -f "${HOME}/.local/bin/env" ]; then

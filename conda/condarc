@@ -1,9 +1,6 @@
 channels:
   - conda-forge
   - bioconda
-  - defaults
-default_channels:
-  - https://repo.anaconda.com/pkgs/main
 show_channel_urls: true
 disable_lockfile: false
 auto_activate_base: false

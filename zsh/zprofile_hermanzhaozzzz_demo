@@ -268,8 +268,8 @@ elif [[ $_OS == "macOS" ]]; then
 
     if [[ $_ARCH == "arm64" ]]; then
         # for arm64
-        alias conda.conda=/Users/zhaohuanan/micromamba/bin/conda
-        alias conda.micromamba=/Users/zhaohuanan/micromamba/bin/micromamba
+        [[ -x "$HOME/0.apps/micromamba/bin/conda" ]] && alias conda.conda='"$HOME/0.apps/micromamba/bin/conda"'
+        alias conda.micromamba='"$HOME/0.apps/micromamba/bin/micromamba"'
         alias conda.readme_to_create_x86_env='\
         echo "CONDA_SUBDIR=osx-64 conda create -n EnvName python\nconda activate EnvName\n\nconda.conda env config vars set CONDA_SUBDIR=osx-64\n\nconda deactivate\\nconda activate EnvName\n\npython -c \"import platform;print(platform.machine())\"  \n# should output x86_64"\
         '

@@ -1,9 +1,15 @@
 # 回收站：交互式 rm 包装（同盘 rename，跨盘才复制）
 # 目录列表由 ~/.zprofile 的 TRASH_DIRS 提供；未定义时只用 $HOME/.mytrash
 
-if (( ${#TRASH_DIRS[@]} == 0 )); then
-    TRASH_DIRS=("${HOME}/.mytrash")
-fi
+# 兜底必须在运行时生效，不能只写在文件顶层：Claude Code 等工具用 shell 快照
+# 开 shell，快照只保存函数定义和已 export 的环境变量，而 TRASH_DIRS 是 zsh 数组、
+# 无法 export，顶层赋值也不会被捕获，于是函数运行时拿到空数组，回收站目录解析为空。
+delfile_trash_init(){
+    (( ${#TRASH_DIRS[@]} == 0 )) && TRASH_DIRS=("${HOME}/.mytrash")
+    return 0
+}
+
+delfile_trash_init
 
 # 设备号：Linux 用 stat -c，macOS 用 stat -f
 # 助手函数名不要用单个下划线开头：Claude Code 的 shell 快照会丢弃这类函数，
@@ -15,6 +21,7 @@ delfile_trash_dev(){
 # 选同盘的回收站；没有匹配就回退列表里的第一个
 delfile_trash_pick(){
     local target="$1"
+    delfile_trash_init
     local dev
     dev=$(delfile_trash_dev "$(dirname -- "$target")")
     local d
@@ -30,13 +37,16 @@ delfile_trash_pick(){
 }
 
 delfile_trash_dirs(){
+    delfile_trash_init
     local d
     for d in "${TRASH_DIRS[@]}"; do [ -d "$d" ] && print -r -- "$d"; done
 }
 
 # mv命令覆盖rm命令（同盘 rename；时间戳避免重名）
 func_delfile(){
+    delfile_trash_init
     local timestamp=$(date +%Y%m%d_%H%M%S)
+    local rc=0
     local interactive=0
     local targets=()
     local item
@@ -55,11 +65,13 @@ func_delfile(){
         case "$(basename "$item")" in
             .|..)
                 echo "✗ 拒绝操作: $item（不会移动 . 或 ..）" >&2
+                rc=1
                 continue
                 ;;
         esac
         if [ ! -e "$item" ] && [ ! -L "$item" ]; then
             echo "✗ 不存在: $item" >&2
+            rc=1
             continue
         fi
         if [ "$interactive" -eq 1 ]; then
@@ -73,9 +85,10 @@ func_delfile(){
         fi
         if [ -z "$root" ]; then
             echo "✗ 未找到可用的回收站目录: $item" >&2
+            rc=1
             continue
         fi
-        mkdir -p "$root" || { echo "✗ 无法创建回收站: $root" >&2; continue; }
+        mkdir -p "$root" || { echo "✗ 无法创建回收站: $root" >&2; rc=1; continue; }
         local name=$(basename "$item")
         local newname="${timestamp}_${name}"
         while [ -e "$root/$newname" ]; do
@@ -85,8 +98,10 @@ func_delfile(){
             echo "✓ 已移动: $item → $root/$newname"
         else
             echo "✗ 移动失败: $item（上方为 mv 的原始报错）" >&2
+            rc=1
         fi
     done
+    return $rc
 }
 
 # 保存原始rm命令的路径

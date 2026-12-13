@@ -81,6 +81,49 @@ test_helpers_survive_snapshot_filter() {
     assert_eq "1" "$count" "exactly one trash entry expected"
 }
 
+test_empty_trash_dirs_falls_back_at_runtime() {
+    make_trash_fixture
+    trap cleanup_fixture EXIT
+    echo x > "${TEST_TMP}/data/d.txt"
+
+    # shell 快照只保存函数和已 export 的环境变量，TRASH_DIRS 是 zsh 数组、无法 export，
+    # 顶层赋值也不会被捕获，所以运行时可能是空数组；兜底必须在函数内部生效
+    local saved_home="$HOME"
+    HOME="${TEST_TMP}/home"
+    unset TRASH_DIRS
+
+    local out
+    out=$(func_delfile "${TEST_TMP}/data/d.txt" 2>&1)
+    local rc=$?
+    HOME="$saved_home"
+
+    assert_not_contains "$out" "未找到可用的回收站目录" "runtime fallback should provide a trash dir"
+    assert_eq "0" "$rc" "fallback delete should succeed"
+    [ ! -e "${TEST_TMP}/data/d.txt" ] || fail_test "target should be moved using the fallback trash"
+    [ -d "${TEST_TMP}/home/.mytrash" ] || fail_test "fallback trash dir should be created under HOME"
+}
+
+test_configured_trash_dirs_are_not_overwritten() {
+    make_trash_fixture
+    trap cleanup_fixture EXIT
+
+    delfile_trash_init
+    assert_eq "1" "${#TRASH_DIRS[@]}" "existing TRASH_DIRS must not be replaced by the fallback"
+    assert_eq "$TRASH_DIR" "${TRASH_DIRS[1]}" "existing TRASH_DIRS content must be kept"
+}
+
+test_failure_returns_nonzero() {
+    make_trash_fixture
+    trap cleanup_fixture EXIT
+
+    func_delfile "${TEST_TMP}/data/nope" >/dev/null 2>&1
+    assert_eq "1" "$?" "deleting a missing target must not report success"
+
+    echo x > "${TEST_TMP}/data/e.txt"
+    func_delfile "${TEST_TMP}/data/e.txt" >/dev/null 2>&1
+    assert_eq "0" "$?" "a successful delete must return zero"
+}
+
 test_dot_and_dotdot_are_refused() {
     make_trash_fixture
     trap cleanup_fixture EXIT
@@ -163,6 +206,9 @@ run_test 'same-device trash is selected' test_same_device_trash_is_selected
 run_test 'missing candidate falls back to TRASH' test_missing_candidate_falls_back_to_trash
 run_test 'rm flags are ignored' test_flags_are_ignored
 run_test 'helpers survive snapshot filter' test_helpers_survive_snapshot_filter
+run_test 'empty TRASH_DIRS falls back at runtime' test_empty_trash_dirs_falls_back_at_runtime
+run_test 'configured TRASH_DIRS are kept' test_configured_trash_dirs_are_not_overwritten
+run_test 'failure returns nonzero' test_failure_returns_nonzero
 run_test 'dot and dotdot are refused' test_dot_and_dotdot_are_refused
 run_test 'missing target is reported' test_missing_target_is_reported
 run_test 'mv failure is reported as failure' test_mv_failure_is_not_reported_as_success
